@@ -1,0 +1,22 @@
+{
+  "name": "@talentsync/auth-middlewares",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsup --format cjs",
+    "dev": "tsup --watch --format cjs"
+  },
+  "dependencies": {
+    "@talentsync/config": "workspace:*",
+    "@talentsync/types": "workspace:*"
+  },
+  "devDependencies": {
+    "tsup": "^8.0.0",
+    "typescript": "^5.9.3"
+  }
+}
