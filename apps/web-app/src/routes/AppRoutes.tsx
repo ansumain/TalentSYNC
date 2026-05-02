@@ -1,7 +1,7 @@
 // App Routes Component
 
 import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { ProtectedRoute } from '../lib/checkRouteType/ProtectedRoute';
 import { PublicRoute } from '../lib/checkRouteType/PublicRoute';
@@ -45,6 +45,10 @@ function AppRoutes() {
   const loading = useAuthStore((state: { loading: boolean }) => state.loading);
   const location = useLocation();
   const homeRedirectPath = getDefaultRouteForRoles(user?.roles);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname, location.search, location.hash]);
 
   if (loading) {
     return <RouteLoader />;

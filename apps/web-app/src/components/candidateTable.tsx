@@ -24,7 +24,7 @@ export function CandidateTable() {
     error,
     fetchAll,
     filterByName,
-    clearFilter,
+    resetAll,
     page,
     limit,
     total,
@@ -51,6 +51,11 @@ export function CandidateTable() {
     filterByName(search);
   };
 
+  const handleClear = () => {
+    setSearch("");
+    resetAll();
+  };
+
   return (
     <Card className="p-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
@@ -63,7 +68,7 @@ export function CandidateTable() {
             className="w-64"
           />
           <Button onClick={handleSearch} variant="outline">{COMMON_MESSAGE.SEARCH}</Button>
-          <Button onClick={() => { setSearch(""); clearFilter(); fetchAll(); }} variant="ghost">{COMMON_MESSAGE.CLEAR}</Button>
+          <Button onClick={handleClear} variant="ghost">{COMMON_MESSAGE.CLEAR}</Button>
         </div>
       </div>
       {loading && (

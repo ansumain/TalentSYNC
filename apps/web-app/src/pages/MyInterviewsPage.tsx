@@ -1,10 +1,18 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { AppSidebar } from "@/components/home/appSideBar";
 import { AppPageHeader } from "@/components/layout/AppPageHeader";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -40,6 +48,10 @@ const RESULT_COLORS: Record<string, string> = {
 export default function MyInterviewsPage() {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [resultFilter, setResultFilter] = useState("all");
 
   // Submit result dialog
   const [resultTarget, setResultTarget] = useState<Interview | null>(null);
@@ -62,6 +74,24 @@ export default function MyInterviewsPage() {
   useEffect(() => {
     fetchInterviews();
   }, [fetchInterviews]);
+
+  const filteredInterviews = useMemo(() => {
+    const searchQuery = search.trim().toLowerCase();
+    return interviews.filter((iv) => {
+      const matchesSearch = !searchQuery || iv.applicationId.toLowerCase().includes(searchQuery);
+      const matchesStatus = statusFilter === "all" || iv.status === statusFilter;
+      const resultValue = iv.result ?? "none";
+      const matchesResult = resultFilter === "all" || resultValue === resultFilter;
+      return matchesSearch && matchesStatus && matchesResult;
+    });
+  }, [interviews, search, statusFilter, resultFilter]);
+
+  const handleClear = () => {
+    setSearchInput("");
+    setSearch("");
+    setStatusFilter("all");
+    setResultFilter("all");
+  };
 
   const handleCancel = async (interviewId: string) => {
     if (!window.confirm("Cancel this interview? The application will be rolled back to shortlisted.")) return;
@@ -134,6 +164,66 @@ export default function MyInterviewsPage() {
           {!loading && interviews.length > 0 && (
             <Card>
               <CardContent>
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+                    <Input
+                      placeholder="Search by application id"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          setSearch(searchInput);
+                        }
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => setSearch(searchInput)}
+                    >
+                      Search
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={handleClear}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => setStatusFilter(value)}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filter status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="scheduled">Scheduled</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                        <SelectItem value="noshow">No Show</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={resultFilter}
+                      onValueChange={(value) => setResultFilter(value)}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filter result" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Results</SelectItem>
+                        <SelectItem value="passed">Passed</SelectItem>
+                        <SelectItem value="failed">Failed</SelectItem>
+                        <SelectItem value="none">No Result</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -146,7 +236,7 @@ export default function MyInterviewsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {interviews.map((iv) => (
+                      {filteredInterviews.map((iv) => (
                         <TableRow key={iv.interviewId}>
                           <TableCell className="font-mono text-xs text-muted-foreground">
                             #{iv.applicationId.slice(0, 6)}
@@ -200,6 +290,13 @@ export default function MyInterviewsPage() {
                           </TableCell>
                         </TableRow>
                       ))}
+                      {filteredInterviews.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground">
+                            No interviews match selected filters.
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
                 </div>

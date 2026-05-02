@@ -57,6 +57,14 @@ export default function ApplicationsPage() {
   const [locationFilter, setLocationFilter] = useState("all");
   const [jobTypeFilter, setJobTypeFilter] = useState("all");
 
+  const canClear =
+    search.length > 0 ||
+    statusFilter !== "all" ||
+    locationFilter !== "all" ||
+    jobTypeFilter !== "all" ||
+    sortBy !== "createdAt" ||
+    sortOrder !== "desc";
+
   const filteredApplications = applications.filter((app: JobApplication) => {
     const statusOk = statusFilter === "all" || app.currentStatus === statusFilter;
     const locationOk = locationFilter === "all" || app.job?.location === locationFilter;
@@ -104,6 +112,17 @@ export default function ApplicationsPage() {
     }
   };
 
+  const resetControls = () => {
+    setSearch("");
+    setSearchInput("");
+    setStatusFilter("all");
+    setLocationFilter("all");
+    setJobTypeFilter("all");
+    setSortBy("createdAt");
+    setSortOrder("desc");
+    setPage(1);
+  };
+
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -118,55 +137,6 @@ export default function ApplicationsPage() {
         />
 
         <div className="flex flex-col gap-4 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex w-full max-w-xl gap-2">
-              <Input
-                placeholder="Search by job title..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { setSearch(searchInput); setPage(1); } }}
-              />
-              <Button variant="outline" onClick={() => { setSearch(searchInput); setPage(1); }}>Search</Button>
-              {search && <Button variant="ghost" onClick={() => { setSearch(''); setSearchInput(''); setPage(1); }}>Clear</Button>}
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
-                <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Status" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="applied">Applied</SelectItem>
-                  <SelectItem value="shortlisted">Shortlisted</SelectItem>
-                  <SelectItem value="interviewing">Interviewing</SelectItem>
-                  <SelectItem value="selected">Selected</SelectItem>
-                  <SelectItem value="hired">Hired</SelectItem>
-                  <SelectItem value="offerRejected">Offer Rejected</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select value={locationFilter} onValueChange={(value) => { setLocationFilter(value); setPage(1); }}>
-                <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Location" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Locations</SelectItem>
-                  {Array.from(new Set(applications.map((a) => a.job?.location).filter(Boolean) as string[])).map((location) => (
-                    <SelectItem key={location} value={location}>{location}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={jobTypeFilter} onValueChange={(value) => { setJobTypeFilter(value); setPage(1); }}>
-                <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Job Type" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  {Array.from(new Set(applications.map((a) => a.job?.jobType).filter(Boolean) as string[])).map((type) => (
-                    <SelectItem key={type} value={type}>{type}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
           {loading && (
             <Card>
               <CardContent className="space-y-3 py-4">
@@ -186,6 +156,60 @@ export default function ApplicationsPage() {
           {!loading && (total > 0 || applications.length > 0) && (
             <Card>
               <CardContent>
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+                    <Input
+                      placeholder="Search by job title..."
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          setSearch(searchInput);
+                          setPage(1);
+                        }
+                      }}
+                    />
+                    <Button variant="outline" onClick={() => { setSearch(searchInput); setPage(1); }}>Search</Button>
+                    {canClear && <Button variant="ghost" onClick={resetControls}>Clear</Button>}
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
+                      <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Status" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="applied">Applied</SelectItem>
+                        <SelectItem value="shortlisted">Shortlisted</SelectItem>
+                        <SelectItem value="interviewing">Interviewing</SelectItem>
+                        <SelectItem value="selected">Selected</SelectItem>
+                        <SelectItem value="hired">Hired</SelectItem>
+                        <SelectItem value="offerRejected">Offer Rejected</SelectItem>
+                        <SelectItem value="rejected">Rejected</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={locationFilter} onValueChange={(value) => { setLocationFilter(value); setPage(1); }}>
+                      <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Location" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Locations</SelectItem>
+                        {Array.from(new Set(applications.map((a) => a.job?.location).filter(Boolean) as string[])).map((location) => (
+                          <SelectItem key={location} value={location}>{location}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={jobTypeFilter} onValueChange={(value) => { setJobTypeFilter(value); setPage(1); }}>
+                      <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Job Type" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Types</SelectItem>
+                        {Array.from(new Set(applications.map((a) => a.job?.jobType).filter(Boolean) as string[])).map((type) => (
+                          <SelectItem key={type} value={type}>{type}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>

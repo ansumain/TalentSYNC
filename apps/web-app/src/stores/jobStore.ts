@@ -38,6 +38,7 @@ interface JobStore {
   fetchAll: () => Promise<void>;
   filterByTitle: (title: string) => Promise<void>;
   clearFilter: () => Promise<void>;
+  resetAll: () => Promise<void>;
   createJob: (data: CreateJobPayload) => Promise<void>;
   deleteJob: (jobId: string) => Promise<void>;
   setPage: (page: number) => Promise<void>;
@@ -81,6 +82,11 @@ export const useJobStore = create<JobStore>((set, get) => {
 
     clearFilter: async () => {
       set({ search: '', page: 1 });
+      await doFetch();
+    },
+
+    resetAll: async () => {
+      set({ search: '', page: 1, sortBy: 'createdAt', sortOrder: 'desc' });
       await doFetch();
     },
 

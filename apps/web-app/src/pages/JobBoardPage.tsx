@@ -5,6 +5,14 @@ import { AppPageHeader } from "@/components/layout/AppPageHeader";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { jobService, applicationService, candidateService, skillService } from "@/lib/api/application.service";
 import type { Job, Skill } from "@/lib/api/application.service";
 import { toast } from "sonner";
@@ -38,6 +46,11 @@ export default function JobBoardPage() {
   // Sorting
   const [sortBy, setSortBy] = useState<SortField>("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  // Search + Filters
+  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [locationFilter, setLocationFilter] = useState("all");
+  const [jobTypeFilter, setJobTypeFilter] = useState("all");
 
   const handleSort = (field: SortField) => {
     const newOrder = field === sortBy ? (sortOrder === "asc" ? "desc" : "asc") : "asc";
@@ -54,7 +67,7 @@ export default function JobBoardPage() {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      jobService.getAllJobs({ page, limit, sortBy, sortOrder }),
+      jobService.getAllJobs({ page, limit, sortBy, sortOrder, search: search || undefined }),
       candidateService.getMyResumeStatus(),
     ])
       .then(([jobsRes, resumeRes]) => {
@@ -65,7 +78,13 @@ export default function JobBoardPage() {
       })
       .catch(() => toast.error("Failed to load jobs"))
       .finally(() => setLoading(false));
-  }, [page, limit, sortBy, sortOrder]);
+  }, [page, limit, sortBy, sortOrder, search]);
+
+  const filteredJobs = jobs.filter((job) => {
+    const locationOk = locationFilter === "all" || job.location === locationFilter;
+    const typeOk = jobTypeFilter === "all" || job.jobType === jobTypeFilter;
+    return locationOk && typeOk;
+  });
 
   const handleApply = async (jobId: string) => {
     setApplying((prev: Record<string, boolean>) => ({ ...prev, [jobId]: true }));
@@ -147,6 +166,67 @@ export default function JobBoardPage() {
             </div>
           )}
 
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+              <Input
+                placeholder={JOB.JOB_TABLE.SEARCH_BY_TITLE}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setSearch(searchInput);
+                    setPage(1);
+                  }
+                }}
+              />
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearch(searchInput);
+                  setPage(1);
+                }}
+              >
+                {COMMON_MESSAGE.SEARCH}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setSearch("");
+                  setSearchInput("");
+                  setLocationFilter("all");
+                  setJobTypeFilter("all");
+                  setSortBy("createdAt");
+                  setSortOrder("desc");
+                  setPage(1);
+                }}
+              >
+                {COMMON_MESSAGE.CLEAR}
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Select value={locationFilter} onValueChange={(value) => { setLocationFilter(value); setPage(1); }}>
+                <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Location" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Locations</SelectItem>
+                  {Array.from(new Set(jobs.map((job) => job.location).filter(Boolean))).map((location) => (
+                    <SelectItem key={location} value={location}>{location}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={jobTypeFilter} onValueChange={(value) => { setJobTypeFilter(value); setPage(1); }}>
+                <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Job Type" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  {Array.from(new Set(jobs.map((job) => job.jobType).filter(Boolean))).map((type) => (
+                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
           {loading && (
             <div className="space-y-4">
               {Array.from({ length: 3 }).map((_, index) => (
@@ -168,12 +248,12 @@ export default function JobBoardPage() {
             </div>
           )}
 
-          {!loading && jobs.length === 0 && (
+          {!loading && filteredJobs.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">{JOB.JOB_BOARD.NO_JOBS}</div>
           )}
 
           {!loading &&
-            jobs.map((job) => (
+            filteredJobs.map((job) => (
               <Card key={job.jobId}>
                 <CardContent className="pb-2">
                   <div className="flex items-start justify-between gap-4">

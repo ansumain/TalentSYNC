@@ -75,6 +75,14 @@ export function InterviewsTable({
     });
   }, [interviews, appMap, search, statusFilter, resultFilter]);
 
+  const handleClear = () => {
+    setSearchInput("");
+    setSearch("");
+    setStatusFilter("all");
+    setResultFilter("all");
+    setPage(1);
+  };
+
   const total = filteredInterviews.length;
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const paginatedInterviews = filteredInterviews.slice((page - 1) * limit, page * limit);
@@ -123,11 +131,7 @@ export function InterviewsTable({
             </Button>
             <Button
               variant="ghost"
-              onClick={() => {
-                setSearchInput("");
-                setSearch("");
-                setPage(1);
-              }}
+              onClick={handleClear}
             >
               Clear
             </Button>

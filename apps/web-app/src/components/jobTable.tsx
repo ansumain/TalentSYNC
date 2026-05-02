@@ -35,6 +35,7 @@ export function JobTable() {
     fetchAll,
     filterByTitle,
     clearFilter,
+    resetAll,
     deleteJob,
     page,
     limit,
@@ -67,7 +68,9 @@ export function JobTable() {
 
   const handleClear = () => {
     setSearch("");
-    clearFilter();
+    setLocationFilter("all");
+    setJobTypeFilter("all");
+    resetAll();
   };
 
   const handleDelete = async (e: React.MouseEvent, jobId: string) => {
@@ -87,7 +90,8 @@ export function JobTable() {
   return (
     <Card className="p-4">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex w-full gap-2 lg:max-w-xl">
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+
           <Input
             placeholder={JOB.JOB_TABLE.SEARCH_BY_TITLE}
             value={search}

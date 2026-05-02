@@ -57,6 +57,12 @@ export default function ApplicationsAdminPage() {
   const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
+  const canClear =
+    search.length > 0 ||
+    statusFilter !== "all" ||
+    sortBy !== "createdAt" ||
+    sortOrder !== "desc";
+
   const filteredApplications = applications.filter(
     (app: JobApplication) => statusFilter === "all" || app.currentStatus === statusFilter
   );
@@ -119,6 +125,15 @@ export default function ApplicationsAdminPage() {
     }
   };
 
+  const resetControls = () => {
+    setSearch("");
+    setSearchInput("");
+    setStatusFilter("all");
+    setSortBy("createdAt");
+    setSortOrder("desc");
+    setPage(1);
+  };
+
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -126,43 +141,6 @@ export default function ApplicationsAdminPage() {
         <AppPageHeader title="All Applications" />
 
         <div className="flex flex-col gap-4 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex w-full max-w-xl gap-2">
-              <Input
-                placeholder={JOB.ADMIN_APPLICATION_PAGE.SEARCH_CANDIDATE_TITLE}
-                value={searchInput}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchInput(e.target.value)}
-                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { setSearch(searchInput); setPage(1); } }}
-              />
-              <Button variant="outline" onClick={() => { setSearch(searchInput); setPage(1); }}>Search</Button>
-              {search && <Button variant="ghost" onClick={() => { setSearch(''); setSearchInput(''); setPage(1); }}>Clear</Button>}
-            </div>
-
-            <div className="w-full sm:w-[210px]">
-              <Select
-                value={statusFilter}
-                onValueChange={(value) => {
-                  setStatusFilter(value);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Filter status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="applied">Applied</SelectItem>
-                  <SelectItem value="shortlisted">Shortlisted</SelectItem>
-                  <SelectItem value="interviewing">Interviewing</SelectItem>
-                  <SelectItem value="selected">Selected</SelectItem>
-                  <SelectItem value="hired">Hired</SelectItem>
-                  <SelectItem value="offerRejected">Offer Rejected</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
           {loading && (
             <Card>
               <CardContent className="space-y-3 py-4">
@@ -180,6 +158,48 @@ export default function ApplicationsAdminPage() {
           {!loading && (total > 0 || applications.length > 0) && (
             <Card>
               <CardContent>
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+                    <Input
+                      placeholder={JOB.ADMIN_APPLICATION_PAGE.SEARCH_CANDIDATE_TITLE}
+                      value={searchInput}
+                      onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchInput(e.target.value)}
+                      onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                        if (e.key === 'Enter') {
+                          setSearch(searchInput);
+                          setPage(1);
+                        }
+                      }}
+                    />
+                    <Button variant="outline" onClick={() => { setSearch(searchInput); setPage(1); }}>Search</Button>
+                    {canClear && <Button variant="ghost" onClick={resetControls}>Clear</Button>}
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => {
+                        setStatusFilter(value);
+                        setPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filter status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="applied">Applied</SelectItem>
+                        <SelectItem value="shortlisted">Shortlisted</SelectItem>
+                        <SelectItem value="interviewing">Interviewing</SelectItem>
+                        <SelectItem value="selected">Selected</SelectItem>
+                        <SelectItem value="hired">Hired</SelectItem>
+                        <SelectItem value="offerRejected">Offer Rejected</SelectItem>
+                        <SelectItem value="rejected">Rejected</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>

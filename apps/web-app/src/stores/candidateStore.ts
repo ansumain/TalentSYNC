@@ -53,6 +53,7 @@ interface CandidateStore {
   filterByUserId: (userId: string) => Promise<void>;
   filterByResumeId: (resumeId: string) => Promise<void>;
   clearFilter: () => void;
+  resetAll: () => Promise<void>;
   setPage: (page: number) => Promise<void>;
   setSort: (column: string) => Promise<void>;
   setLimit: (limit: number) => Promise<void>;
@@ -116,6 +117,11 @@ export const useCandidateStore = create<CandidateStore>((set, get) => {
 
     clearFilter: () => {
       set({ filterType: 'none', filterValue: '' });
+    },
+
+    resetAll: async () => {
+      set({ filterType: 'none', filterValue: '', page: 1, sortBy: 'createdAt', sortOrder: 'desc' });
+      await doFetch();
     },
 
     setPage: async (page) => {
