@@ -25,12 +25,8 @@ const navigationByRole = {
             isActive: true,
             items: [
                 {
-                    title: "Scheduled",
-                    url: "/candidate-interviews?status=scheduled",
-                },
-                {
-                    title: "Completed",
-                    url: "/candidate-interviews?status=completed",
+                    title: "My Interviews",
+                    url: "/candidate-interviews",
                 }
             ],
         },

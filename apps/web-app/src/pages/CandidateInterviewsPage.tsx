@@ -1,10 +1,18 @@
-import { useEffect, useState, useCallback } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useEffect, useState, useCallback, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { AppSidebar } from "@/components/home/appSideBar";
 import { AppPageHeader } from "@/components/layout/AppPageHeader";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -16,6 +24,9 @@ import {
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { interviewService, type Interview } from "@/lib/api/interview.service";
+import { applicationService } from "@/lib/api/application.service";
+import type { JobApplication } from "@/lib/types";
+import { SortableTh } from "@/components/ui/table-pagination";
 
 const STATUS_COLORS: Record<string, string> = {
   scheduled: "bg-blue-100 text-blue-700",
@@ -30,17 +41,56 @@ const RESULT_COLORS: Record<string, string> = {
 };
 
 export default function CandidateInterviewsPage() {
-  const [searchParams] = useSearchParams();
-  const statusFilter = searchParams.get("status") ?? "scheduled";
-
   const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [applications, setApplications] = useState<JobApplication[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [resultFilter, setResultFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"scheduledAt" | "jobTitle">("scheduledAt");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const fetchInterviews = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await interviewService.getCandidateInterviews();
-      setInterviews(res.interviews);
+      const fetchApplications = async () => {
+        const limit = 100;
+        let page = 1;
+        let totalPages = 1;
+        const all: JobApplication[] = [];
+
+        do {
+          const res = await applicationService.getMyApplications({
+            page,
+            limit,
+            sortBy: "createdAt",
+            sortOrder: "desc",
+          });
+          all.push(...res.applications);
+          totalPages = res.totalPages ?? 1;
+          page += 1;
+        } while (page <= totalPages);
+
+        return all;
+      };
+
+      const [interviewsRes, appsRes] = await Promise.allSettled([
+        interviewService.getCandidateInterviews(),
+        fetchApplications(),
+      ]);
+
+      if (interviewsRes.status === "fulfilled") {
+        setInterviews(interviewsRes.value.interviews);
+      } else {
+        throw interviewsRes.reason;
+      }
+
+      if (appsRes.status === "fulfilled") {
+        setApplications(appsRes.value);
+      } else {
+        toast.error("Failed to load interview job titles.");
+      }
     } catch {
       toast.error("Failed to load your interviews.");
     } finally {
@@ -52,9 +102,56 @@ export default function CandidateInterviewsPage() {
     fetchInterviews();
   }, [fetchInterviews]);
 
-  const filtered = interviews.filter((iv) => iv.status === statusFilter);
+  const appMap = useMemo(
+    () => new Map(applications.map((app) => [app.applicationId, app])),
+    [applications]
+  );
 
-  const title = statusFilter === "scheduled" ? "Scheduled Interviews" : "Completed Interviews";
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return interviews.filter((iv) => {
+      const app = appMap.get(iv.applicationId);
+      const jobTitle = (app?.job?.title ?? app?.jobTitle ?? "").toLowerCase();
+      const matchesSearch = !query || jobTitle.includes(query) || iv.interviewId.toLowerCase().includes(query);
+      const matchesStatus = statusFilter === "all" || iv.status === statusFilter;
+      const resultValue = iv.result ?? "none";
+      const matchesResult = resultFilter === "all" || resultValue === resultFilter;
+      return matchesSearch && matchesStatus && matchesResult;
+    });
+  }, [interviews, appMap, search, statusFilter, resultFilter]);
+
+  const sorted = useMemo(() => {
+    const list = [...filtered];
+    list.sort((a, b) => {
+      if (sortBy === "jobTitle") {
+        const aTitle = (appMap.get(a.applicationId)?.job?.title ?? appMap.get(a.applicationId)?.jobTitle ?? "").toLowerCase();
+        const bTitle = (appMap.get(b.applicationId)?.job?.title ?? appMap.get(b.applicationId)?.jobTitle ?? "").toLowerCase();
+        return sortOrder === "asc" ? aTitle.localeCompare(bTitle) : bTitle.localeCompare(aTitle);
+      }
+
+      const aDate = new Date(a.scheduledAt).getTime();
+      const bDate = new Date(b.scheduledAt).getTime();
+      return sortOrder === "asc" ? aDate - bDate : bDate - aDate;
+    });
+    return list;
+  }, [filtered, sortBy, sortOrder, appMap]);
+
+  const handleSort = (column: string) => {
+    if (column !== "scheduledAt" && column !== "jobTitle") return;
+    const newOrder = column === sortBy ? (sortOrder === "asc" ? "desc" : "asc") : "asc";
+    setSortBy(column);
+    setSortOrder(newOrder);
+  };
+
+  const handleClear = () => {
+    setSearchInput("");
+    setSearch("");
+    setStatusFilter("all");
+    setResultFilter("all");
+    setSortBy("scheduledAt");
+    setSortOrder("desc");
+  };
+  const title = "My Interviews";
 
   return (
     <SidebarProvider>
@@ -76,7 +173,7 @@ export default function CandidateInterviewsPage() {
 
           {!loading && filtered.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              No {statusFilter} interviews found.
+              No interviews found.
             </div>
           )}
 
@@ -93,21 +190,100 @@ export default function CandidateInterviewsPage() {
           {!loading && filtered.length > 0 && (
             <Card>
               <CardContent>
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+                    <Input
+                      placeholder="Search by job title or interview id"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          setSearch(searchInput);
+                        }
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => setSearch(searchInput)}
+                    >
+                      Search
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={handleClear}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => setStatusFilter(value)}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filter status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="scheduled">Scheduled</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                        <SelectItem value="noshow">No Show</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={resultFilter}
+                      onValueChange={(value) => setResultFilter(value)}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filter result" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Results</SelectItem>
+                        <SelectItem value="passed">Passed</SelectItem>
+                        <SelectItem value="failed">Failed</SelectItem>
+                        <SelectItem value="none">No Result</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Interview Id</TableHead>
-                        <TableHead>Scheduled At</TableHead>
+                        <SortableTh
+                          column="jobTitle"
+                          label="Job Title"
+                          currentSortBy={sortBy}
+                          currentSortOrder={sortOrder}
+                          onSort={handleSort}
+                        />
+                        <SortableTh
+                          column="scheduledAt"
+                          label="Scheduled At"
+                          currentSortBy={sortBy}
+                          currentSortOrder={sortOrder}
+                          onSort={handleSort}
+                        />
                         <TableHead>Status</TableHead>
                         <TableHead>Result</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filtered.map((iv) => (
+                      {sorted.map((iv) => {
+                        const app = appMap.get(iv.applicationId);
+                        const jobTitle = app?.job?.title ?? app?.jobTitle ?? "-";
+                        return (
                         <TableRow key={iv.interviewId}>
                           <TableCell className="font-mono text-xs text-muted-foreground">
                             #{iv.interviewId.slice(0, 6)}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {jobTitle}
                           </TableCell>
                           <TableCell className="text-muted-foreground whitespace-nowrap">
                             {new Date(iv.scheduledAt).toLocaleString()}
@@ -133,7 +309,8 @@ export default function CandidateInterviewsPage() {
                             )}
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
